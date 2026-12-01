@@ -12,7 +12,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { next } = await searchParams;
   return (
     <div className="rounded-2xl border bg-card p-6 shadow-sm sm:p-8">
-      <Brand name={shop.shopName} variant="themed" />
+      <Brand name={shop.shopName} />
       <h1 className="mt-6 text-lg font-semibold">Welcome back</h1>
       <p className="mt-1 text-sm text-muted-foreground">Enter the owner password to open billing.</p>
       <LoginForm next={next} />

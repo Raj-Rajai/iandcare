@@ -8,6 +8,7 @@ import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action-result
 import { normalizeGstin } from "@/lib/checksums";
 import { settingsSchema } from "@/lib/validation";
 import { requireAuth } from "../session";
+import { invalidateSettingsCache } from "../settings";
 
 export async function saveSettingsAction(input: unknown): Promise<ActionResult> {
   await requireAuth();
@@ -39,6 +40,7 @@ export async function saveSettingsAction(input: unknown): Promise<ActionResult> 
     })
     .where(eq(settings.id, 1));
 
+  invalidateSettingsCache();
   revalidatePath("/", "layout");
   return ok(undefined);
 }

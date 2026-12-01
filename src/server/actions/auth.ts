@@ -9,7 +9,7 @@ import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action-result
 import { normalizePhone } from "@/lib/phone";
 import { changePasswordSchema, loginSchema, setupSchema } from "@/lib/validation";
 import { getSession, requireAuth } from "../session";
-import { getSettingsRow } from "../settings";
+import { getSettingsRow, invalidateSettingsCache } from "../settings";
 
 const DEFAULT_TERMS = [
   "Goods once sold will not be taken back or exchanged.",
@@ -36,6 +36,7 @@ export async function setupAction(input: unknown): Promise<ActionResult> {
     terms: DEFAULT_TERMS,
     passwordHash: await bcrypt.hash(v.password, 12),
   });
+  invalidateSettingsCache();
 
   const session = await getSession();
   session.loggedIn = true;
@@ -84,5 +85,6 @@ export async function changePasswordAction(input: unknown): Promise<ActionResult
     .update(settings)
     .set({ passwordHash: await bcrypt.hash(parsed.data.password, 12) })
     .where(eq(settings.id, 1));
+  invalidateSettingsCache();
   return ok(undefined);
 }

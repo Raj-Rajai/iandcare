@@ -15,6 +15,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { FullscreenButton } from "@/components/fullscreen-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -83,6 +84,7 @@ export function Sidebar({ shopName }: { shopName: string }) {
       <NavLinks />
       <div className="mt-auto grid gap-2">
         <ThemeToggle />
+        <FullscreenButton />
         <LogoutButton />
       </div>
     </aside>

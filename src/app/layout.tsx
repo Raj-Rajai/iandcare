@@ -12,12 +12,15 @@ export const metadata: Metadata = {
   title: { default: "I&Care", template: "%s · I&Care" },
   description: "Billing and inventory for I&Care mobile store",
   robots: { index: false, follow: false },
+  applicationName: "I&Care",
+  // Home-screen app on iPhone / iPad (the manifest covers Chrome, Edge and Android).
+  appleWebApp: { capable: true, title: "I&Care", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#0f6e6e" },
-    { media: "(prefers-color-scheme: dark)", color: "#141b1f" },
+    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1113" },
   ],
 };
 

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { HoverLink } from "@/components/hover-link";
 import {
   FileText,
   PackageMinus,
@@ -61,7 +61,7 @@ export default async function DashboardPage() {
 
       <div className="grid gap-3 sm:grid-cols-2">
         {PRIMARY.map((a) => (
-          <Link
+          <HoverLink
             key={a.href}
             href={a.href}
             className="group flex items-center gap-4 rounded-xl bg-primary p-5 text-primary-foreground shadow-sm transition-[transform,background-color] duration-150 ease-out hover:bg-primary/90 active:scale-[0.98]"
@@ -73,13 +73,13 @@ export default async function DashboardPage() {
               <span className="block font-semibold">{a.label}</span>
               <span className="block text-sm text-primary-foreground/75">{a.hint}</span>
             </span>
-          </Link>
+          </HoverLink>
         ))}
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {ACTIONS.map((a) => (
-          <Link
+          <HoverLink
             key={a.href}
             href={a.href}
             className="flex flex-col gap-3 rounded-xl border bg-card p-4 transition-[transform,border-color,background-color] duration-150 ease-out hover:border-primary/40 hover:bg-accent/40 active:scale-[0.98]"
@@ -88,7 +88,7 @@ export default async function DashboardPage() {
               <a.icon className="size-[18px]" />
             </span>
             <span className="text-sm font-medium">{a.label}</span>
-          </Link>
+          </HoverLink>
         ))}
       </div>
     </div>

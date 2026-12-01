@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, like, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import {
@@ -17,27 +17,65 @@ import { normalizeGstin, normalizeImei, stateFromGstin } from "@/lib/checksums";
 import { computeBill, type SupplyType } from "@/lib/gst";
 import { financialYear, formatInvoiceNumber } from "@/lib/invoice-number";
 import { parseRupees } from "@/lib/money";
+import { searchStock, type StockHit, type StockItem } from "@/lib/stock-index";
 import { billSchema } from "@/lib/validation";
 import { FieldError, upsertCustomer } from "../customer-store";
 import { requireAuth } from "../session";
 import { getSettingsRow } from "../settings";
 
-export interface StockHit {
-  kind: "mobile" | "accessory";
-  id: number;
-  title: string;
-  subtitle: string;
-  imei?: string;
-  sku?: string | null;
-  hsn: string;
-  gstRate: number;
-  pricePaise: number;
-  condition?: "new" | "used";
-  /** Used-phone cost, needed to preview margin-scheme tax. */
-  purchasePricePaise?: number;
-  available?: number;
-  /** True when the scanned text equals this item's IMEI or barcode. */
-  exact: boolean;
+export type { StockHit } from "@/lib/stock-index";
+
+type MobileRow = typeof mobiles.$inferSelect;
+type AccessoryRow = typeof accessories.$inferSelect;
+
+function mobileItem(m: MobileRow): StockItem {
+  return {
+    kind: "mobile",
+    id: m.id,
+    title: `${m.brand} ${m.model}`,
+    subtitle: [m.ram && m.storage ? `${m.ram}/${m.storage}` : m.storage, m.color, m.condition === "used" ? `Used${m.grade ? ` · Grade ${m.grade}` : ""}` : "New"]
+      .filter(Boolean)
+      .join(" · "),
+    imei: [m.imei1, m.imei2].filter(Boolean).join(" / "),
+    hsn: m.hsn,
+    gstRate: m.gstRate,
+    pricePaise: m.sellingPricePaise,
+    condition: m.condition,
+    purchasePricePaise: m.condition === "used" ? m.purchasePricePaise : undefined,
+    match: { brand: m.brand, model: m.model, imei1: m.imei1, imei2: m.imei2 },
+  };
+}
+
+function accessoryItem(a: AccessoryRow): StockItem {
+  return {
+    kind: "accessory",
+    id: a.id,
+    title: a.name,
+    subtitle: [a.brand, a.category].filter(Boolean).join(" · "),
+    sku: a.sku,
+    hsn: a.hsn ?? "",
+    gstRate: a.gstRate,
+    pricePaise: a.sellingPricePaise,
+    available: a.qty,
+    match: { name: a.name, brand: a.brand ?? undefined, category: a.category ?? undefined },
+  };
+}
+
+/** Above this many sellable items the bill screen searches on the server instead of preloading. */
+const STOCK_INDEX_MAX = 5000;
+
+/**
+ * Everything sellable (in-stock phones, active accessories) for the bill screen to search in the
+ * browser. Returns null for very large stock lists; the screen then searches on the server.
+ */
+export async function getStockIndexAction(): Promise<StockItem[] | null> {
+  await requireAuth();
+  const [mobileRows, accessoryRows] = await Promise.all([
+    db.query.mobiles.findMany({ where: eq(mobiles.status, "in_stock"), orderBy: asc(mobiles.id), limit: STOCK_INDEX_MAX + 1 }),
+    db.query.accessories.findMany({ where: eq(accessories.active, true), orderBy: asc(accessories.id), limit: STOCK_INDEX_MAX + 1 }),
+  ]);
+  if (mobileRows.length + accessoryRows.length > STOCK_INDEX_MAX) return null;
+  return [...mobileRows.map(mobileItem), ...accessoryRows.map(accessoryItem)];
 }
 
 export async function searchStockAction(q: string): Promise<StockHit[]> {
@@ -48,63 +86,37 @@ export async function searchStockAction(q: string): Promise<StockHit[]> {
   const code = normalizeCode(term);
   const isNumeric = /^\d+$/.test(digits);
 
-  const mobileRows = await db.query.mobiles.findMany({
-    where: and(
-      eq(mobiles.status, "in_stock"),
-      isNumeric && digits.length >= 4
-        ? or(like(mobiles.imei1, `%${digits}%`), like(mobiles.imei2, `%${digits}%`))
-        : or(
-            like(mobiles.brand, `%${term}%`),
-            like(mobiles.model, `%${term}%`),
-            like(sql`${mobiles.brand} || ' ' || ${mobiles.model}`, `%${term}%`),
-          ),
-    ),
-    limit: 8,
-  });
-
-  const accessoryRows = await db.query.accessories.findMany({
-    where: and(
-      eq(accessories.active, true),
-      or(
-        like(accessories.name, `%${term}%`),
-        like(accessories.brand, `%${term}%`),
-        like(accessories.category, `%${term}%`),
-        eq(accessories.sku, code),
+  // SQL narrows the rows; searchStock (shared with the browser) makes the final, identical match.
+  const [mobileRows, accessoryRows] = await Promise.all([
+    db.query.mobiles.findMany({
+      where: and(
+        eq(mobiles.status, "in_stock"),
+        isNumeric && digits.length >= 4
+          ? or(like(mobiles.imei1, `%${digits}%`), like(mobiles.imei2, `%${digits}%`))
+          : or(
+              like(mobiles.brand, `%${term}%`),
+              like(mobiles.model, `%${term}%`),
+              like(sql`${mobiles.brand} || ' ' || ${mobiles.model}`, `%${term}%`),
+            ),
       ),
-    ),
-    limit: 8,
-  });
-
-  const hits: StockHit[] = [
-    ...mobileRows.map((m) => ({
-      kind: "mobile" as const,
-      id: m.id,
-      title: `${m.brand} ${m.model}`,
-      subtitle: [m.ram && m.storage ? `${m.ram}/${m.storage}` : m.storage, m.color, m.condition === "used" ? `Used${m.grade ? ` · Grade ${m.grade}` : ""}` : "New"]
-        .filter(Boolean)
-        .join(" · "),
-      imei: [m.imei1, m.imei2].filter(Boolean).join(" / "),
-      hsn: m.hsn,
-      gstRate: m.gstRate,
-      pricePaise: m.sellingPricePaise,
-      condition: m.condition,
-      purchasePricePaise: m.condition === "used" ? m.purchasePricePaise : undefined,
-      exact: m.imei1 === digits || m.imei2 === digits,
-    })),
-    ...accessoryRows.map((a) => ({
-      kind: "accessory" as const,
-      id: a.id,
-      title: a.name,
-      subtitle: [a.brand, a.category].filter(Boolean).join(" · "),
-      sku: a.sku,
-      hsn: a.hsn ?? "",
-      gstRate: a.gstRate,
-      pricePaise: a.sellingPricePaise,
-      available: a.qty,
-      exact: !!a.sku && a.sku === code,
-    })),
-  ];
-  return hits.sort((a, b) => Number(b.exact) - Number(a.exact));
+      orderBy: asc(mobiles.id),
+      limit: 50,
+    }),
+    db.query.accessories.findMany({
+      where: and(
+        eq(accessories.active, true),
+        or(
+          like(accessories.name, `%${term}%`),
+          like(accessories.brand, `%${term}%`),
+          like(accessories.category, `%${term}%`),
+          eq(accessories.sku, code),
+        ),
+      ),
+      orderBy: asc(accessories.id),
+      limit: 50,
+    }),
+  ]);
+  return searchStock([...mobileRows.map(mobileItem), ...accessoryRows.map(accessoryItem)], term);
 }
 
 class BillError extends Error {}

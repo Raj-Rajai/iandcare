@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { FullscreenButton } from "@/components/fullscreen-button";
+import { HoverLink } from "@/components/hover-link";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -45,7 +46,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
       {NAV.map((item) => {
         const active = isActive(pathname, item);
         return (
-          <Link
+          <HoverLink
             key={item.href}
             href={item.href}
             onClick={onNavigate}
@@ -57,7 +58,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
           >
             <item.icon className="size-4 shrink-0" />
             {item.label}
-          </Link>
+          </HoverLink>
         );
       })}
     </nav>

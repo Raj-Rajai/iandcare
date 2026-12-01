@@ -8,12 +8,17 @@ import { Input } from "@/components/ui/input";
 import { useScannerCapture } from "@/hooks/use-scanner-capture";
 import { formatINR } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import { searchStockAction, type StockHit } from "@/server/actions/billing";
+import { searchStock, type StockItem } from "@/lib/stock-index";
+import { getStockIndexAction, searchStockAction, type StockHit } from "@/server/actions/billing";
 
 /**
  * One box for everything: scan an IMEI or item barcode (the scanner gun types it and presses
  * Enter) or type a model/name and pick from the list. A scan also works when no text box is
  * selected, and the camera button is a fallback when there's no scanner gun.
+ *
+ * The screen loads the sellable stock list once and searches it in the browser, so results and
+ * scans answer instantly. Anything not found there (e.g. stock added in another tab since) is
+ * looked up on the server before saying "not found".
  */
 export const StockSearch = forwardRef<HTMLInputElement, { onPick: (hit: StockHit) => void; onNotFound: (q: string) => void }>(
   function StockSearch({ onPick, onNotFound }, ref) {
@@ -25,8 +30,24 @@ export const StockSearch = forwardRef<HTMLInputElement, { onPick: (hit: StockHit
     const [cameraOpen, setCameraOpen] = useState(false);
     const reqId = useRef(0);
     const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    const index = useRef<StockItem[] | null>(null);
 
     useEffect(() => () => clearTimeout(timer.current), []);
+    useEffect(() => {
+      // Until this arrives (or if the list is too big), searches go to the server as before.
+      getStockIndexAction()
+        .then((items) => {
+          index.current = items;
+        })
+        .catch(() => {});
+    }, []);
+
+    const showHits = (rows: StockHit[]) => {
+      setHits(rows);
+      setActive(0);
+      setLoading(false);
+      setOpen(true);
+    };
 
     const onQueryChange = (value: string) => {
       setQ(value);
@@ -38,15 +59,13 @@ export const StockSearch = forwardRef<HTMLInputElement, { onPick: (hit: StockHit
         setLoading(false);
         return;
       }
+      const local = index.current ? searchStock(index.current, term) : null;
+      if (local?.length) return showHits(local);
+      // Nothing local (or no list yet): ask the server, debounced.
       setLoading(true);
       timer.current = setTimeout(async () => {
         const rows = await searchStockAction(term);
-        if (id === reqId.current) {
-          setHits(rows);
-          setActive(0);
-          setLoading(false);
-          setOpen(true);
-        }
+        if (id === reqId.current) showHits(rows);
       }, 180);
     };
 
@@ -68,10 +87,13 @@ export const StockSearch = forwardRef<HTMLInputElement, { onPick: (hit: StockHit
       clearTimeout(timer.current);
       const id = ++reqId.current;
       setQ(term);
-      setLoading(true);
-      const rows = await searchStockAction(term);
-      if (id !== reqId.current) return;
-      setLoading(false);
+      let rows = index.current ? searchStock(index.current, term) : [];
+      if (rows.length === 0) {
+        setLoading(true);
+        rows = await searchStockAction(term);
+        if (id !== reqId.current) return;
+        setLoading(false);
+      }
       const exact = rows.filter((r) => r.exact);
       if (exact.length === 1) return pick(exact[0]);
       if (rows.length === 1) return pick(rows[0]);

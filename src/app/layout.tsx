@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { AutoFullscreen } from "@/components/auto-fullscreen";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ThemeProvider>
           <TooltipProvider>{children}</TooltipProvider>
           <Toaster position="top-center" richColors closeButton />
+          <AutoFullscreen />
         </ThemeProvider>
       </body>
     </html>

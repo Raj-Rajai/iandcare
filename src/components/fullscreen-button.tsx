@@ -9,7 +9,7 @@ function subscribe(onChange: () => void) {
   return () => document.removeEventListener("fullscreenchange", onChange);
 }
 
-/** One click to fill the whole screen (browsers only allow this after a click, not on launch). */
+/** Enter / leave full screen. (The app also goes full screen by itself on the first click; see AutoFullscreen.) */
 export function FullscreenButton() {
   const isFull = useSyncExternalStore(subscribe, () => !!document.fullscreenElement, () => false);
   const supported = useSyncExternalStore(subscribe, () => document.fullscreenEnabled, () => false);

@@ -118,3 +118,22 @@ export async function restoreAccessoryAction(id: number): Promise<ActionResult> 
   revalidatePath("/inventory/accessories");
   return ok(undefined);
 }
+
+/**
+ * Deletes a removed accessory from the database for good, with its stock history (the "Removed"
+ * list's delete button). Bills keep their own copy of the item name and price, so they still
+ * show and print the same.
+ */
+export async function deleteRemovedAccessoryAction(id: number): Promise<ActionResult> {
+  await requireAuth();
+  const row = await db.query.accessories.findFirst({ where: eq(accessories.id, id), columns: { active: true } });
+  if (!row) return fail("Already deleted");
+  if (row.active) return fail("Remove the item first; only removed items can be deleted for good.");
+  await db.transaction(async (tx) => {
+    await tx.update(invoiceItems).set({ accessoryId: null }).where(eq(invoiceItems.accessoryId, id));
+    await tx.delete(stockMovements).where(eq(stockMovements.accessoryId, id));
+    await tx.delete(accessories).where(eq(accessories.id, id));
+  });
+  revalidatePath("/", "layout");
+  return ok(undefined);
+}

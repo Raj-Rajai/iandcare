@@ -3,7 +3,7 @@
 import { and, eq, ne, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
-import { customers, mobiles } from "@/db/schema";
+import { customers, invoiceItems, mobiles } from "@/db/schema";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { normalizeImei } from "@/lib/checksums";
 import { parseRupees } from "@/lib/money";
@@ -104,5 +104,23 @@ export async function deleteMobileAction(id: number): Promise<ActionResult> {
   }
   await db.delete(mobiles).where(eq(mobiles.id, id));
   revalidatePath("/inventory/mobiles");
+  return ok(undefined);
+}
+
+/**
+ * Deletes a sold mobile from the database for good (the "Sold" list's delete button). Bills it
+ * appears on keep their own copy of the model and IMEI, so they still show and print the same;
+ * they just stop pointing at this stock record.
+ */
+export async function deleteSoldMobileAction(id: number): Promise<ActionResult> {
+  await requireAuth();
+  const row = await db.query.mobiles.findFirst({ where: eq(mobiles.id, id), columns: { status: true } });
+  if (!row) return fail("Already deleted");
+  if (row.status !== "sold") return fail("Only sold mobiles can be deleted from here.");
+  await db.transaction(async (tx) => {
+    await tx.update(invoiceItems).set({ mobileId: null }).where(eq(invoiceItems.mobileId, id));
+    await tx.delete(mobiles).where(eq(mobiles.id, id));
+  });
+  revalidatePath("/", "layout");
   return ok(undefined);
 }

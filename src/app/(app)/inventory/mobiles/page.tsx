@@ -14,6 +14,7 @@ import { normalizeImei } from "@/lib/checksums";
 import { formatDate } from "@/lib/dates";
 import { formatINR } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { DeleteForeverButton } from "../delete-forever-button";
 
 export const metadata: Metadata = { title: "Mobiles" };
 
@@ -125,7 +126,8 @@ export default async function MobilesPage({
                 <TableHead className="hidden xl:table-cell">Added</TableHead>
                 <TableHead className="hidden text-right lg:table-cell">Cost</TableHead>
                 <TableHead className="text-right">Price</TableHead>
-                <TableHead className="pr-4 text-right">Status</TableHead>
+                <TableHead className={cn("text-right", status !== "sold" && "pr-4")}>Status</TableHead>
+                {status === "sold" && <TableHead className="w-10 pr-4"><span className="sr-only">Delete</span></TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -154,7 +156,7 @@ export default async function MobilesPage({
                     {formatINR(m.purchasePricePaise)}
                   </TableCell>
                   <TableCell className="text-right tabular">{formatINR(m.sellingPricePaise)}</TableCell>
-                  <TableCell className="pr-4 text-right">
+                  <TableCell className={cn("text-right", status !== "sold" && "pr-4")}>
                     {m.status === "sold" ? (
                       m.invoiceId ? (
                         <Link href={`/billing/${m.invoiceId}`}>
@@ -167,6 +169,11 @@ export default async function MobilesPage({
                       <Badge variant="outline">In stock</Badge>
                     )}
                   </TableCell>
+                  {status === "sold" && (
+                    <TableCell className="pr-4 text-right">
+                      <DeleteForeverButton kind="mobile" id={m.id} name={`${m.brand} ${m.model}`} />
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>

@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { normalizeCode } from "@/lib/barcode";
 import { formatINR } from "@/lib/money";
 import { cn } from "@/lib/utils";
+import { DeleteForeverButton } from "../delete-forever-button";
 
 export const metadata: Metadata = { title: "Accessories" };
 
@@ -100,7 +101,8 @@ export default async function AccessoriesPage({
                 <TableHead>Brand</TableHead>
                 <TableHead className="hidden md:table-cell">Category</TableHead>
                 <TableHead className="hidden text-right sm:table-cell">Price</TableHead>
-                <TableHead className="pr-4 text-right">Stock</TableHead>
+                <TableHead className={cn("text-right", view !== "hidden" && "pr-4")}>Stock</TableHead>
+                {view === "hidden" && <TableHead className="w-10 pr-4"><span className="sr-only">Delete</span></TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -117,7 +119,7 @@ export default async function AccessoriesPage({
                     <TableCell className={cn(!a.brand && "text-muted-foreground")}>{a.brand ?? "—"}</TableCell>
                     <TableCell className="hidden text-muted-foreground md:table-cell">{a.category}</TableCell>
                     <TableCell className="hidden text-right tabular sm:table-cell">{formatINR(a.sellingPricePaise)}</TableCell>
-                    <TableCell className="pr-4 text-right">
+                    <TableCell className={cn("text-right", view !== "hidden" && "pr-4")}>
                       {low ? (
                         <Badge variant="destructive" className="tabular">
                           {a.qty} · low
@@ -126,6 +128,11 @@ export default async function AccessoriesPage({
                         <span className="font-medium tabular">{a.qty}</span>
                       )}
                     </TableCell>
+                    {view === "hidden" && (
+                      <TableCell className="pr-4 text-right">
+                        <DeleteForeverButton kind="accessory" id={a.id} name={a.name} />
+                      </TableCell>
+                    )}
                   </TableRow>
                 );
               })}

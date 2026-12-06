@@ -46,6 +46,18 @@ export const settings = sqliteTable("settings", {
   labelHeightMm: integer("label_height_mm").notNull().default(25),
   gstPrefix: text("gst_prefix").notNull().default("IC"),
   nonGstPrefix: text("non_gst_prefix").notNull().default("EST"),
+  /** Owner's signature image, printed above "Authorised signatory". */
+  signatureDataUrl: text("signature_data_url"),
+  /** WhatsApp message for sending a bill; null = the built-in default. Uses {placeholders}. */
+  whatsappTemplate: text("whatsapp_template"),
+  /** Put the online bill link into the WhatsApp message. */
+  whatsappIncludeLink: integer("whatsapp_include_link", { mode: "boolean" }).notNull().default(true),
+  /** auto = wa.me (asks app or web), app = WhatsApp Desktop / phone app, web = WhatsApp Web. */
+  whatsappOpenWith: text("whatsapp_open_with", { enum: ["auto", "app", "web"] }).notNull().default("auto"),
+  /** How the customer confirms a bill: signature pad (default) or fingerprint scanner. */
+  customerMarkMode: text("customer_mark_mode", { enum: ["signature", "fingerprint"] }).notNull().default("signature"),
+  /** Address of the fingerprint scanner's local service (Mantra MFS100 client service). */
+  fingerprintServiceUrl: text("fingerprint_service_url"),
   passwordHash: text("password_hash").notNull(),
   ...timestamps,
 });
@@ -214,14 +226,33 @@ export const invoices = sqliteTable(
       .default("active"),
     cancelledAt: integer("cancelled_at", { mode: "timestamp_ms" }),
     cancelReason: text("cancel_reason"),
+    /** Random, unguessable id for the customer's online copy of the bill (/b/<token>). */
+    shareToken: text("share_token"),
     ...timestamps,
   },
   (t) => [
     uniqueIndex("invoices_number_uq").on(t.number),
+    uniqueIndex("invoices_share_token_uq").on(t.shareToken),
     index("invoices_customer_idx").on(t.customerId),
     index("invoices_date_idx").on(t.date),
   ],
 );
+
+/**
+ * The customer's signature or fingerprint on a bill. Kept apart from `invoices` so bill lists
+ * never load the images. The image is encrypted like Aadhaar numbers (AES-256-GCM).
+ */
+export const invoiceMarks = sqliteTable("invoice_marks", {
+  invoiceId: integer("invoice_id")
+    .primaryKey()
+    .references(() => invoices.id),
+  kind: text("kind", { enum: ["signature", "fingerprint"] }).notNull(),
+  /** Encrypted PNG data URL. */
+  imageEnc: text("image_enc").notNull(),
+  /** When the customer agreed to give a fingerprint (fingerprints only). */
+  consentAt: integer("consent_at", { mode: "timestamp_ms" }),
+  ...timestamps,
+});
 
 export const invoiceItems = sqliteTable(
   "invoice_items",
@@ -288,3 +319,5 @@ export type Mobile = typeof mobiles.$inferSelect;
 export type Accessory = typeof accessories.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;
 export type InvoiceItem = typeof invoiceItems.$inferSelect;
+
+export type InvoiceMark = typeof invoiceMarks.$inferSelect;

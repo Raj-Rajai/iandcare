@@ -160,3 +160,14 @@
   body { background: white !important; }
   .no-print { display: none !important; }
 }
+
+/* Bill PDF (src/lib/bill-pdf.ts): parts that appear only in the PDF, never on screen or paper. */
+[data-pdf-only] {
+  display: none;
+}
+[data-pdf-capture] [data-pdf-only] {
+  display: flex;
+}
+[data-pdf-capture] [data-pdf-exclude] {
+  visibility: hidden;
+}

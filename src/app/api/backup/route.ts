@@ -4,6 +4,7 @@ import {
   customers,
   invoiceCounters,
   invoiceItems,
+  invoiceMarks,
   invoices,
   mobiles,
   settings,
@@ -14,7 +15,7 @@ import { getSession } from "@/server/session";
 
 export const dynamic = "force-dynamic";
 
-/** Full JSON export. Aadhaar numbers stay encrypted; restoring them needs the same AADHAAR_ENC_KEY. */
+/** Full JSON export. Aadhaar numbers and customer signatures / fingerprints stay encrypted; restoring them needs the same AADHAAR_ENC_KEY. */
 export async function GET() {
   const session = await getSession();
   if (!session.loggedIn) return new Response("Unauthorized", { status: 401 });
@@ -28,8 +29,9 @@ export async function GET() {
     db.select().from(invoiceCounters),
     db.select().from(invoices),
     db.select().from(invoiceItems),
+    db.select().from(invoiceMarks),
   ]);
-  const [customerRows, mobileRows, accessoryRows, movementRows, counterRows, invoiceRows, itemRows] = rest;
+  const [customerRows, mobileRows, accessoryRows, movementRows, counterRows, invoiceRows, itemRows, markRows] = rest;
 
   const body = JSON.stringify(
     {
@@ -44,6 +46,7 @@ export async function GET() {
       invoiceCounters: counterRows,
       invoices: invoiceRows,
       invoiceItems: itemRows,
+      invoiceMarks: markRows,
     },
     null,
     2,

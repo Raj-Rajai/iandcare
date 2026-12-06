@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { customers, invoiceItems, invoices, mobiles } from "@/db/schema";
 import { AadhaarStatusBadge } from "@/components/aadhaar/aadhaar-field";
 import { AadhaarReveal } from "@/components/aadhaar/aadhaar-reveal";
+import { WhatsappIcon } from "@/components/bill/whatsapp-icon";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -13,6 +14,8 @@ import { formatDate, formatDateTime } from "@/lib/dates";
 import { formatINR } from "@/lib/money";
 import { formatPhone } from "@/lib/phone";
 import { stateName } from "@/lib/states";
+import { whatsappChatUrl, type WhatsappOpenWith } from "@/lib/whatsapp";
+import { requireSettings } from "@/server/settings";
 import { CustomerActions } from "./customer-actions";
 
 export const metadata: Metadata = { title: "Customer" };
@@ -22,9 +25,10 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const customer = await db.query.customers.findFirst({ where: eq(customers.id, id) });
   if (!customer) notFound();
 
-  const [bills, soldToShop] = await Promise.all([
+  const [bills, soldToShop, shop] = await Promise.all([
     db.query.invoices.findMany({ where: eq(invoices.customerId, id), orderBy: desc(invoices.id) }),
     db.query.mobiles.findMany({ where: eq(mobiles.sellerCustomerId, id), orderBy: desc(mobiles.purchaseDate) }),
+    requireSettings(),
   ]);
   const activeBillIds = bills.filter((b) => b.status === "active").map((b) => b.id);
   const phonesBought = activeBillIds.length
@@ -48,8 +52,10 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         <div className="grid content-start gap-6">
           <section className="rounded-xl border bg-card p-4 text-sm">
             <dl className="grid gap-3">
-              <Detail label="Mobile" value={formatPhone(customer.phone)} />
-              {customer.altPhone && <Detail label="Alternate" value={formatPhone(customer.altPhone)} />}
+              <Detail label="Mobile" value={<PhoneWithChat phone={customer.phone} openWith={shop.whatsappOpenWith} />} />
+              {customer.altPhone && (
+                <Detail label="Alternate" value={<PhoneWithChat phone={customer.altPhone} openWith={shop.whatsappOpenWith} />} />
+              )}
               {customer.address && <Detail label="Address" value={customer.address} />}
               {customer.stateCode && <Detail label="State" value={stateName(customer.stateCode)} />}
               {customer.gstin && <Detail label="GSTIN" value={<span className="font-mono">{customer.gstin}</span>} />}
@@ -176,5 +182,28 @@ function Detail({ label, value }: { label: string; value: React.ReactNode }) {
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0 break-words whitespace-pre-line">{value}</dd>
     </div>
+  );
+}
+
+/** The number, plus a WhatsApp button that opens a chat with them (when it's a valid mobile). */
+function PhoneWithChat({ phone, openWith }: { phone: string; openWith: WhatsappOpenWith }) {
+  const url = whatsappChatUrl(phone, "", openWith);
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <a href={`tel:${phone}`} className="whitespace-nowrap hover:underline">
+        {formatPhone(phone)}
+      </a>
+      {url && (
+        <a
+          href={url}
+          {...(url.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+          className="inline-flex items-center gap-1 rounded-md bg-[#1fa855] px-2 py-0.5 text-xs font-medium text-white hover:bg-[#1a9049]"
+          title="Chat on WhatsApp"
+        >
+          <WhatsappIcon className="size-3.5" />
+          WhatsApp
+        </a>
+      )}
+    </span>
   );
 }

@@ -2,6 +2,7 @@
 
 import { and, asc, eq, inArray, like, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { newShareToken } from "../bill-share";
 import { db } from "@/db";
 import {
   accessories,
@@ -202,6 +203,7 @@ export async function createInvoiceAction(input: unknown): Promise<ActionResult<
         .insert(invoices)
         .values({
           number,
+          shareToken: newShareToken(),
           type: v.type,
           fy,
           seq: counter.lastNo,

@@ -37,6 +37,12 @@ export async function saveSettingsAction(input: unknown): Promise<ActionResult> 
       labelWidthMm: Number(v.labelWidthMm),
       labelHeightMm: Number(v.labelHeightMm),
       logoDataUrl: orNull(v.logoDataUrl),
+      signatureDataUrl: orNull(v.signatureDataUrl),
+      whatsappTemplate: orNull(v.whatsappTemplate),
+      whatsappIncludeLink: v.whatsappIncludeLink,
+      whatsappOpenWith: v.whatsappOpenWith,
+      customerMarkMode: v.customerMarkMode,
+      fingerprintServiceUrl: orNull(v.fingerprintServiceUrl.replace(/\/+$/, "")),
     })
     .where(eq(settings.id, 1));
 

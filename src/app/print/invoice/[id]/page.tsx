@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { InvoiceDocument } from "@/components/invoice-document";
+import { getCustomerMark } from "@/server/bill-share";
 import { getInvoiceWithItems } from "@/server/invoices";
 import { requireAuth } from "@/server/session";
 import { requireSettings } from "@/server/settings";
@@ -27,7 +28,7 @@ export default async function PrintInvoicePage({
 }) {
   await requireAuth();
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const [invoice, shop] = await Promise.all([getInvoiceWithItems(Number(id)), requireSettings()]);
+  const [invoice, shop, mark] = await Promise.all([getInvoiceWithItems(Number(id)), requireSettings(), getCustomerMark(Number(id))]);
   if (!invoice) notFound();
   const { items, ...inv } = invoice;
   const letterpad = sp.letterpad === "1";
@@ -50,7 +51,7 @@ export default async function PrintInvoicePage({
           className="mx-auto w-[210mm] bg-white shadow-md print:w-auto print:shadow-none"
           style={{ minHeight: "297mm", padding: `${top}mm 12mm ${bottom}mm 12mm` }}
         >
-          <InvoiceDocument invoice={inv} items={items} shop={shop} letterpad={letterpad} />
+          <InvoiceDocument invoice={inv} items={items} shop={shop} letterpad={letterpad} customerMark={mark} />
         </div>
       </div>
       <p className="no-print pb-8 text-center text-xs text-muted-foreground">

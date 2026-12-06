@@ -8,10 +8,13 @@ import {
 } from "@/lib/session-config";
 
 const PUBLIC_PATHS = ["/login", "/setup"];
+const OPEN_PATHS = ["/b/"];
 
 /** Sends anyone without a valid session to /login. Pages and actions re-check with requireAuth(). */
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  // Bills shared with customers (/b/<link id>): open to everyone, logged in or not.
+  if (OPEN_PATHS.some((p) => pathname.startsWith(p))) return NextResponse.next();
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
   let loggedIn = false;

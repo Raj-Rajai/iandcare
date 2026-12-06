@@ -8,6 +8,12 @@ import { stateLabel } from "@/lib/states";
 import { cn } from "@/lib/utils";
 import type { ShopSettings } from "@/server/settings";
 
+/** The customer's signature or fingerprint. `src` empty = taken, but not shown here (online copy). */
+export interface BillMark {
+  kind: "signature" | "fingerprint";
+  src: string;
+}
+
 const PAYMENT: Record<Invoice["paymentMode"], string> = {
   cash: "Cash",
   upi: "UPI",
@@ -19,17 +25,21 @@ const PAYMENT: Record<Invoice["paymentMode"], string> = {
 /**
  * The A4 bill. Pure markup so it renders the same in the on-screen preview and the print page.
  * `letterpad` hides the shop header so the bill fits under a pre-printed letterhead.
+ * A fingerprint image is marked `data-pdf-exclude`, so the PDF made for WhatsApp leaves it out
+ * and shows "Thumb impression on file" instead (`data-pdf-only`, see bill-pdf.ts).
  */
 export function InvoiceDocument({
   invoice,
   items,
   shop,
   letterpad,
+  customerMark,
 }: {
   invoice: Invoice;
   items: InvoiceItem[];
   shop: ShopSettings;
   letterpad: boolean;
+  customerMark?: BillMark | null;
 }) {
   const isGst = invoice.type === "gst";
   const intra = invoice.supplyType === "intra";
@@ -259,11 +269,40 @@ export function InvoiceDocument({
               </ol>
             </>
           )}
-          <p className="mt-6 w-44 border-t border-black/60 pt-1 text-[10px]">Customer signature</p>
+          <div className="mt-2 w-44">
+            <div className="relative flex h-14 items-end justify-center">
+              {customerMark?.kind === "signature" && customerMark.src && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={customerMark.src} alt="Customer signature" className="max-h-14 max-w-full object-contain mix-blend-multiply" />
+              )}
+              {customerMark?.kind === "fingerprint" &&
+                (customerMark.src ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img data-pdf-exclude src={customerMark.src} alt="Customer thumb impression" className="h-14 w-auto object-contain" />
+                    <span data-pdf-only className="absolute inset-0 items-center justify-center text-[9px] text-black/55 italic">
+                      Thumb impression on file
+                    </span>
+                  </>
+                ) : (
+                  <span className="absolute inset-0 flex items-center justify-center text-[9px] text-black/55 italic">
+                    Thumb impression on file
+                  </span>
+                ))}
+            </div>
+            <p className="border-t border-black/60 pt-1 text-[10px]">
+              {customerMark?.kind === "fingerprint" ? "Customer thumb impression" : "Customer signature"}
+            </p>
+          </div>
         </div>
         <div className="text-center">
           <p className="text-[11px]">For {shop.shopName}</p>
-          <div className="h-12" />
+          <div className="flex h-12 items-end justify-center">
+            {shop.signatureDataUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={shop.signatureDataUrl} alt="Authorised signature" className="max-h-12 max-w-[50mm] object-contain mix-blend-multiply" />
+            )}
+          </div>
           <p className="border-t border-black/60 px-6 pt-1 text-[10px]">Authorised signatory</p>
         </div>
       </div>

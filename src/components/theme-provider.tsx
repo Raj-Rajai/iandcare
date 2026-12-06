@@ -4,7 +4,7 @@ import { ThemeProvider as NextThemesProvider } from "next-themes";
 import { usePathname } from "next/navigation";
 
 /**
- * Light / dark / follow-the-computer. Print pages (bills, labels) are always light so they
+ * Light / dark / follow-the-computer. Print pages (bills, labels) and the customer's online bill are always light so they
  * print black on white whatever the screen theme is.
  */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -15,7 +15,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       defaultTheme="system"
       enableSystem
       disableTransitionOnChange
-      forcedTheme={pathname.startsWith("/print") ? "light" : undefined}
+      forcedTheme={pathname.startsWith("/print") || pathname.startsWith("/b/") ? "light" : undefined}
     >
       {children}
     </NextThemesProvider>

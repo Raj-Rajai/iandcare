@@ -127,6 +127,21 @@ export const settingsSchema = z
       .string()
       .refine((v) => v === "" || /^data:image\/(png|jpeg|webp);base64,/.test(v), "Logo must be PNG, JPG or WebP")
       .refine((v) => v.length <= 400_000, "Logo is too large"),
+    signatureDataUrl: z
+      .string()
+      .refine((v) => v === "" || /^data:image\/(png|jpeg|webp);base64,/.test(v), "Signature must be PNG, JPG or WebP")
+      .refine((v) => v.length <= 400_000, "Signature image is too large"),
+    whatsappTemplate: text(1500),
+    whatsappIncludeLink: z.boolean(),
+    whatsappOpenWith: z.enum(["auto", "app", "web"]),
+    customerMarkMode: z.enum(["signature", "fingerprint"]),
+    fingerprintServiceUrl: z
+      .string()
+      .trim()
+      .refine(
+        (v) => v === "" || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/[\w./-]*)?$/i.test(v),
+        "Use the scanner service's address on this PC, e.g. http://localhost:8004/mfs100",
+      ),
   })
   .refine((v) => v.gstPrefix !== v.nonGstPrefix, {
     path: ["nonGstPrefix"],
